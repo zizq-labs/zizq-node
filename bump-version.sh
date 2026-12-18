@@ -10,6 +10,8 @@ set -euo pipefail
 # Updates:
 #   - package.json (version field)
 #   - package-lock.json (via npm install)
+#   - examples/*/package-lock.json, since each example depends on this
+#     package by path and records its version in the lockfile
 #   - CHANGELOG.md (adds a new section header)
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -42,6 +44,14 @@ echo "Bumping version: ${CURRENT} -> ${NEW}"
 # Update package.json and package-lock.json.
 npm version "$NEW" --no-git-tag-version --quiet 2>/dev/null
 echo "  Updated package.json and package-lock.json"
+
+# Update each example app's package-lock.json. `--package-lock-only` rewrites
+# the lockfile without touching node_modules or running install scripts.
+for pkg in examples/*/package.json; do
+    dir="$(dirname "$pkg")"
+    (cd "$dir" && npm install --package-lock-only --ignore-scripts --no-audit --no-fund --quiet > /dev/null)
+    echo "  Updated ${dir}/package-lock.json"
+done
 
 # Add new CHANGELOG section if it doesn't already exist.
 if ! grep -q "^## ${NEW}" CHANGELOG.md 2>/dev/null; then
